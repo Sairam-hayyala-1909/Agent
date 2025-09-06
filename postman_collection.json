@@ -1,0 +1,98 @@
+{
+  "info": {
+    "name": "RAG API Collection",
+    "description": "Collection for testing RAG (Retrieval-Augmented Generation) API endpoints",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:5000/health",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "5000",
+          "path": ["health"]
+        }
+      }
+    },
+    {
+      "name": "Initialize Models",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:5000/initialize",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "5000",
+          "path": ["initialize"]
+        }
+      }
+    },
+    {
+      "name": "Upload PDF",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "sample.pdf"
+            }
+          ]
+        },
+        "url": {
+          "raw": "http://localhost:5000/upload_pdf",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "5000",
+          "path": ["upload_pdf"]
+        }
+      }
+    },
+    {
+      "name": "Query Documents",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"question\": \"What is the main topic of this document?\"\n}"
+        },
+        "url": {
+          "raw": "http://localhost:5000/query",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "5000",
+          "path": ["query"]
+        }
+      }
+    },
+    {
+      "name": "Get Status",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:5000/status",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "5000",
+          "path": ["status"]
+        }
+      }
+    }
+  ]
+}
