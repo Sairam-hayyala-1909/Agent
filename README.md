@@ -1,218 +1,186 @@
 # RAG (Retrieval-Augmented Generation) Application
 
-A Flask-based RAG application that uses FAISS vector database, Sentence Transformers, and language models for document question-answering.
+A production-ready Flask RAG service using FAISS for retrieval, Sentence Transformers for embeddings, and small LLMs for answer generation. Includes an enhanced variant with retrieval metrics (Precision@K, Recall@K, MRR).
 
 ## Features
 
-- **PDF Reading**: Extract text from PDF documents
-- **Text Splitting**: RecursiveCharacterTextSplitter for optimal chunking
-- **Vector Database**: FAISS for efficient similarity search
-- **Embeddings**: Sentence Transformers (all-MiniLM-L6-v2)
-- **Language Models**: Mistral 7B (GPU) or DialoGPT (CPU)
-- **Flask API**: RESTful endpoints for easy integration
-- **Postman/Requests Support**: Ready for testing with API clients
+- **PDF Reading**: text extraction via `PyPDF2`
+- **Chunking**: `RecursiveCharacterTextSplitter` (1000 chars, 200 overlap)
+- **Vector DB**: FAISS (cosine similarity via L2-normalized inner product)
+- **Embeddings**: `all-MiniLM-L6-v2`
+- **LLMs**:
+  - CPU: `microsoft/DialoGPT-medium` (default)
+  - GPU: `mistralai/Mistral-7B-Instruct-v0.1` (optional, gated model)
+- **Flask API**: initialize, upload, query, status
+- **Metrics (optional app)**: Precision@K, Recall@K, MRR, timing, similarity stats, history
+- **Tooling**: Makefile (Windows), Batch/PowerShell setup, Postman collection, demo and tests
 
-## Quick Start
+## Repo layout
 
-1. **Run the setup script:**
-```bash
-python setup.py
+```
+RAG_POC/
+├── app.py                     # Full app (Mistral 7B, GPU & token required)
+├── app_simple.py              # Simple app (DialoGPT, CPU)
+├── app_enhanced.py            # Recommended CPU app (better prompting/fallbacks)
+├── app_with_metrics.py        # Enhanced app + retrieval metrics
+├── requirements.txt           # GPU/full deps
+├── requirements_simple.txt    # CPU deps
+├── setup.py                   # Auto setup
+├── setup.bat | setup.ps1      # Windows setup scripts
+├── Makefile                   # Windows-friendly make targets
+├── sample.pdf                 # Sample document
+├── postman_collection.json    # Postman requests
+├── output_file.py             # Simple client (API + question)
+├── output_file_with_metrics.py# Client with metrics output
+├── run_demo.py                # End-to-end demo
+├── test_client.py             # Basic API test
+├── test_questions.py          # Multi-question test
+├── test_imports.py            # Sanity import checks
+├── test_metrics.py            # Metrics API tests
+└── METRICS_README.md          # Metrics docs
 ```
 
-2. **Start the application:**
-```bash
-# For systems with GPU (16GB+ VRAM recommended)
-python app.py
+## Quick start
 
-# For CPU-only systems
-python app_simple.py
+Pick one of the following:
+
+### Option A) One-command setup
+```bash
+# Makefile (if `make` is available on Windows)
+make all
+
+# or Batch (Windows CMD)
+setup.bat all
+
+# or PowerShell
+./setup.ps1 all
 ```
+This creates a venv, installs deps, creates `sample.pdf`, and starts the API.
 
-3. **Test the application:**
+### Option B) Manual
 ```bash
-python run_demo.py
-```
-
-## Installation
-
-### Option 1: Automatic Setup
-```bash
-python setup.py
-```
-
-### Option 2: Manual Setup
-
-1. Install Python dependencies:
-```bash
-# For GPU systems
-pip install -r requirements.txt
-
-# For CPU-only systems
+python -m venv rag_env
+rag_env\Scripts\activate
+pip install --upgrade pip
 pip install -r requirements_simple.txt
+python create_sample_pdf.py
+python app_enhanced.py
 ```
+API runs at `http://localhost:5000`.
 
-2. Make sure you have sufficient memory:
-   - GPU: 16GB+ VRAM for Mistral 7B
-   - CPU: 8GB+ RAM for DialoGPT
-
-## Usage
-
-### 1. Start the Flask Application
-
+## Makefile usage (Windows)
 ```bash
-# For GPU systems (Mistral 7B)
-python app.py
+make setup            # venv + deps + sample.pdf
+make start-app        # run app_enhanced.py
+make start-metrics    # run app_with_metrics.py
+make test-app         # run output_file.py
+make test-metrics     # run output_file_with_metrics.py
+make test-metrics-detailed  # run test_metrics.py
+make test-questions   # multi-question test
+make demo             # run_demo.py
+make status           # env/files status
+make clean            # remove temps
+make clean-all        # remove venv + temps
+```
+If `make` is unavailable, use `setup.bat` or `setup.ps1` with the same command names.
 
-# For CPU-only systems (DialoGPT)
-python app_simple.py
+## Run variants
+
+- Recommended (CPU):
+```bash
+python app_enhanced.py
+```
+- With retrieval metrics:
+```bash
+python app_with_metrics.py
+```
+- GPU + Mistral (gated, needs token & VRAM ≥16GB):
+```bash
+python app.py
 ```
 
-The API will be available at `http://localhost:5000`
+## API
 
-### 2. API Endpoints
+Base URL: `http://localhost:5000`
 
-#### Health Check
+- Health
 ```bash
 GET /health
 ```
-
-#### Initialize Models
+- Initialize models
 ```bash
 POST /initialize
 ```
-
-#### Upload PDF
+- Upload PDF
 ```bash
-POST /upload_pdf
-Content-Type: multipart/form-data
-Body: file (PDF file)
+POST /upload_pdf   (form-data: file=<your.pdf>)
 ```
-
-#### Query Documents
+- Query (enhanced/metrics app accepts `k`)
 ```bash
 POST /query
-Content-Type: application/json
-Body: {"question": "Your question here"}
+# body
+{ "question": "Your question", "k": 10 }
 ```
-
-#### Get Status
+- Status
 ```bash
 GET /status
 ```
 
-### 3. Testing with Python Requests
-
-```python
-import requests
-
-# Initialize models
-response = requests.post("http://localhost:5000/initialize")
-print(response.json())
-
-# Upload PDF
-with open("your_document.pdf", "rb") as file:
-    files = {"file": file}
-    response = requests.post("http://localhost:5000/upload_pdf", files=files)
-    print(response.json())
-
-# Query documents
-data = {"question": "What is the main topic of this document?"}
-response = requests.post("http://localhost:5000/query", json=data)
-print(response.json())
+### Metrics endpoints (app_with_metrics.py)
+- Last query metrics
+```bash
+GET /metrics
+```
+- Aggregate metrics across queries
+```bash
+GET /metrics/aggregate
+```
+- Metrics history
+```bash
+GET /metrics/history
 ```
 
-### 4. Testing with Postman
+## Python client examples
 
-Import the provided Postman collection: `postman_collection.json`
-
-1. **Initialize Models**:
-   - Method: POST
-   - URL: `http://localhost:5000/initialize`
-   - Body: None
-
-2. **Upload PDF**:
-   - Method: POST
-   - URL: `http://localhost:5000/upload_pdf`
-   - Body: form-data
-   - Key: file, Type: File, Value: [Select your PDF file]
-
-3. **Query Documents**:
-   - Method: POST
-   - URL: `http://localhost:5000/query`
-   - Headers: Content-Type: application/json
-   - Body: `{"question": "Your question here"}`
-
-## Configuration
-
-### Model Settings
-
-- **Embedding Model**: all-MiniLM-L6-v2 (384 dimensions)
-- **Language Models**: 
-  - GPU: mistralai/Mistral-7B-Instruct-v0.1
-  - CPU: microsoft/DialoGPT-medium
-- **Text Chunk Size**: 1000 characters
-- **Chunk Overlap**: 200 characters
-- **Retrieval Count**: 3 most relevant chunks
-
-### Performance Notes
-
-- First model loading may take several minutes
-- GPU memory usage: ~14-16GB for Mistral 7B
-- CPU memory usage: ~2-4GB for DialoGPT
-- CPU fallback available but slower
-- Consider using quantized models for lower memory usage
-
-## Example Usage
-
-```python
-# Using the test client
-python test_client.py
-
-# Using the demo script
+Basic (returns answer):
+```bash
+python output_file.py http://localhost:5000 "What are the key areas of AI?"
+```
+With metrics:
+```bash
+python output_file_with_metrics.py http://localhost:5000 "What is the future of AI?" 10
+```
+Multi-question test:
+```bash
+python test_questions.py
+```
+End-to-end demo:
+```bash
 python run_demo.py
 ```
 
-## Error Handling
+## Retrieval metrics (when using metrics app)
 
-The application includes comprehensive error handling for:
-- Model loading failures
-- PDF processing errors
-- Vector database issues
-- Query processing problems
+- **Precision@K**: fraction of top-K retrieved docs that are relevant
+- **Recall@K**: fraction of all relevant docs found within top-K
+- **MRR**: reciprocal rank of first relevant doc
+- Additional: retrieval time, similarity stats, retrieved indices/scores, history, aggregates
 
-## Dependencies
+See `METRICS_README.md` for formulas, examples, and tips.
 
-- Flask 2.3.3
-- FAISS-CPU 1.7.4
-- Sentence Transformers 2.2.2
-- Transformers 4.35.2
-- PyTorch 2.1.0
-- PyPDF2 3.0.1
-- LangChain 0.0.350
+## Notes & troubleshooting
 
-## File Structure
-
+- First-time model downloads can take a few minutes
+- For Mistral 7B you must request access and use a HF token
+- PowerShell execution policy (if needed):
+```powershell
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 ```
-RAG_POC/
-├── app.py                    # Main application (Mistral 7B)
-├── app_simple.py            # Simple application (DialoGPT)
-├── requirements.txt         # Dependencies for GPU version
-├── requirements_simple.txt  # Dependencies for CPU version
-├── setup.py                 # Setup script
-├── test_client.py           # Test client
-├── run_demo.py              # Demo script
-├── postman_collection.json  # Postman collection
-├── sample.pdf               # Sample PDF for testing
-└── README.md                # This file
+- If you see OOM issues, use `app_enhanced.py` (CPU) and smaller batch sizes
+- Recreate environment if broken:
+```bash
+rmdir /s /q rag_env  # on Windows CMD
+python -m venv rag_env
+rag_env\Scripts\activate
+pip install -r requirements_simple.txt
 ```
-
-## Troubleshooting
-
-1. **Out of Memory**: Reduce batch size or use CPU-only mode
-2. **Model Loading Issues**: Check internet connection and disk space
-3. **PDF Processing Errors**: Ensure PDF is not password-protected
-4. **Slow Performance**: Consider using smaller models or GPU acceleration
-
-## License
-
-This project is for educational and research purposes.
